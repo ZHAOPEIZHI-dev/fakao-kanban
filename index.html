@@ -797,7 +797,34 @@ else boot();
 </script>
 <script>
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+  var hadCtrl = !!navigator.serviceWorker.controller;
+  function reloadOnce(){
+    var k = 'fakao_sw_reload';
+    if(sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+    setTimeout(function(){ try{ sessionStorage.removeItem(k); }catch(e){} }, 6000);
+    location.reload();
+  }
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).then(function(reg){
+      function watch(w){
+        if(!w) return;
+        w.addEventListener('statechange', function(){
+          if(w.state === 'installed' && hadCtrl) reloadOnce();
+        });
+      }
+      watch(reg.installing);
+      reg.addEventListener('updatefound', function(){ watch(reg.installing); });
+      if(reg.waiting && hadCtrl){ try{ reg.waiting.postMessage({type:'SKIP_WAITING'}); }catch(e){} }
+      reg.update().catch(function(){});
+      document.addEventListener('visibilitychange', function(){
+        if(document.visibilityState === 'visible') reg.update().catch(function(){});
+      });
+    }).catch(function(){});
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if(hadCtrl) reloadOnce();
+    });
+  });
 }
 </script>
 </body>
