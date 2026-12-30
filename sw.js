@@ -1,5 +1,6 @@
-const CACHE = 'fakao-offline-v17';
-const ASSETS = ['./', './index.html', './manifest.webmanifest'];
+const CACHE = 'fakao-root-v17';
+const ASSETS = ['./', './index.html', './manifest.webmanifest',
+  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function(e){
   self.skipWaiting();
@@ -13,7 +14,10 @@ self.addEventListener('install', function(e){
 self.addEventListener('activate', function(e){
   e.waitUntil(
     caches.keys().then(function(ks){
-      return Promise.all(ks.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+      return Promise.all(
+        ks.filter(function(k){ return k === 'fakao-v8' || k === 'fakao-v7' || k === 'fakao-v6'; })
+          .map(function(k){ return caches.delete(k); })
+      );
     }).then(function(){ return self.clients.claim(); })
   );
 });
@@ -30,7 +34,6 @@ self.addEventListener('fetch', function(e){
   var isDoc = req.mode === 'navigate' || accept.indexOf('text/html') !== -1;
 
   if(isDoc){
-    // 文档请求：网络优先，永远先取最新版；断网时才回落到缓存
     e.respondWith(
       fetch(req, {cache: 'no-store'}).then(function(res){
         var copy = res.clone();
@@ -45,7 +48,6 @@ self.addEventListener('fetch', function(e){
     return;
   }
 
-  // 静态资源（图标等）：缓存优先
   e.respondWith(
     caches.match(req, {ignoreSearch: true}).then(function(hit){
       if(hit) return hit;
